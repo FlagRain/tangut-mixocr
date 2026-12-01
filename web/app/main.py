@@ -4,10 +4,12 @@
 """
 import base64
 import collections
+import hashlib
 import hmac
 import io
 import json
 import queue
+import re
 import secrets
 import threading
 import time
@@ -25,7 +27,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from . import config as C
-from .engine import Engine
+from .engine import VERT_RATIO, Engine, line_crop
 from .store import Store
 
 Image.MAX_IMAGE_PIXELS = 120_000_000
@@ -45,11 +47,28 @@ async def headers(request, call_next):
     path = request.url.path
     if path.startswith("/api/") and "cache-control" not in resp.headers:
         resp.headers["Cache-Control"] = "no-store"
+    elif path.startswith("/static/") and request.query_params.get("v"):
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"   # 带内容散列的网址，内容变了网址就变
     elif path.startswith("/static/fonts/"):
         resp.headers["Cache-Control"] = "public, max-age=604800"
     elif path.startswith("/static/"):
         resp.headers["Cache-Control"] = "no-cache"          # 每次向服务器确认，升级后不会用到旧脚本
     return resp
+
+
+def _versioned(name):
+    """页面里引用的 /static/ 文件加上 ?v=内容散列：浏览器和 CDN 可以一直缓存，升级后网址随内容变。启动时算一次。"""
+    html = (C.STATIC_DIR / name).read_text(encoding="utf-8")
+
+    def sub(m):
+        p = C.STATIC_DIR / m.group(2)
+        if not p.is_file():
+            return m.group(0)
+        return f'{m.group(1)}/static/{m.group(2)}?v={hashlib.sha1(p.read_bytes()).hexdigest()[:10]}"'
+    return re.sub(r'((?:src|href|content)=")/static/([\w./-]+)"', sub, html)
+
+
+PAGES = {name: _versioned(name) for name in ("index.html", "admin.html")}
 
 
 # ------------------------------------------------------------------ 限速
@@ -126,7 +145,9 @@ def page_gray(doc, n):
 # ------------------------------------------------------------------ 识别队列
 jobs = {}                     # "doc:page" -> {"status", "error", "ip", "t"}
 order = collections.deque()   # 排队中的 key
-jobs_lock = threading.Lock()
+jobs_lock = threading.RLock()
+changed = threading.Condition(jobs_lock)    # 任何一页的状态或排队位置变了就通知（网页的长轮询在等它）
+waiters = threading.BoundedSemaphore(16)    # 同时长轮询的请求上限（FastAPI 的线程池默认 40 个线程）
 work = queue.Queue()
 
 
@@ -138,6 +159,7 @@ def worker():
             if key in order:
                 order.remove(key)
             jobs[key]["status"] = "running"
+            changed.notify_all()
         try:
             gray = page_gray(doc, int(n))
             res = engine.page(gray)
@@ -150,6 +172,7 @@ def worker():
             print("识别失败", key, repr(e), flush=True)
         with jobs_lock:
             jobs[key].update(status=status, error=err, t=time.time())
+            changed.notify_all()
 
 
 def janitor():
@@ -174,7 +197,7 @@ threading.Thread(target=janitor, daemon=True).start()
 @app.get("/api/info")
 def info(client: str = ""):
     return {"model": engine.info, "limits": {"max_upload_mb": C.MAX_UPLOAD_MB, "retention_hours": C.RETENTION_HOURS},
-            "features": {"lookup": (C.STATIC_DIR / "lookup.json").exists()},
+            "features": {"lookup": (C.STATIC_DIR / "lookup.json").exists()},       # 查字表不随仓库发布，没有就不显示
             "stats": store.stats(client or None)}
 
 
@@ -255,14 +278,16 @@ def _doc_page(doc, n):
 
 
 def _status(key, d, n):
+    """image：网页显示用的页面图已经生成（PDF 的页要等开始识别时才渲染），可以先显示出来。"""
+    image = (d / f"p{n}.jpg").exists()
     if (d / f"p{n}.json").exists():
-        return {"status": "done"}
+        return {"status": "done", "image": image}
     with jobs_lock:
         j = jobs.get(key)
         if not j:
-            return {"status": "none"}
+            return {"status": "none", "image": image}
         pos = list(order).index(key) if key in order else 0
-        return {"status": j["status"], "ahead": pos, "error": j.get("error")}
+        return {"status": j["status"], "ahead": pos, "error": j.get("error"), "image": image}
 
 
 @app.post("/api/docs/{doc}/pages/{n}/ocr")
@@ -283,9 +308,22 @@ def start_ocr(doc: str, n: int, request: Request):
 
 
 @app.get("/api/docs/{doc}/pages/{n}/status")
-def page_status(doc: str, n: int):
+def page_status(doc: str, n: int, wait: int = 0):
+    """wait=1：长轮询。状态和上次一样时最多等 15 秒，一有变化（开始识别、识别完、排队位置前移）马上返回。"""
     d, _ = _doc_page(doc, n)
-    return _status(f"{doc}:{n}", d, n)
+    key = f"{doc}:{n}"
+    st = _status(key, d, n)
+    # 等待占着线程池的线程；同时等的太多时直接返回，网页会过一会儿再问
+    if wait and st["status"] in ("queued", "running") and waiters.acquire(blocking=False):
+        try:
+            deadline = time.time() + 15
+            with changed:
+                while (new := _status(key, d, n)) == st and (left := deadline - time.time()) > 0:
+                    changed.wait(left)
+            st = new
+        finally:
+            waiters.release()
+    return st
 
 
 @app.get("/api/docs/{doc}/pages/{n}")
@@ -338,10 +376,7 @@ def feedback(fb: Feedback, request: Request):
         text = ""
     elif not text:
         raise HTTPException(400, "改正后的文字不能为空；如果这里不是一行文字，请用“框有问题”")
-    x0, y0, x1, y1 = line["box"]
-    gray = page_gray(fb.doc, fb.page)
-    m = max(2, (y1 - y0) // 8)
-    crop = gray[max(0, y0 - m): y1 + m, max(0, x0 - m): x1 + m]
+    *_, crop = line_crop(page_gray(fb.doc, fb.page), line["box"])
     ok, png = cv2.imencode(".png", crop)
     fid = store.save_feedback({"client": fb.client, "contributor": fb.contributor.strip() or None,
                                "ip_hash": store.ip_hash(ip), "doc": fb.doc, "page": fb.page, "line": fb.line,
@@ -390,6 +425,13 @@ def admin_review(r: Review, request: Request):
     return {"ok": True, "stats": store.stats()}
 
 
+def _was_vertical(row):
+    """这一行当时是不是按竖排列读的：v3 起的模型才有竖排分支，框高大于宽 VERT_RATIO 倍就按竖排读（engine.is_vertical）。"""
+    m = re.match(r"mixocr-v(\d+)", row["model"] or "")
+    x0, y0, x1, y1 = json.loads(row["box"])[:4]
+    return bool(m and int(m.group(1)) >= 3 and y1 - y0 > VERT_RATIO * (x1 - x0))
+
+
 @app.get("/api/admin/export")
 def admin_export(request: Request, status: str = "approved"):
     """导出成 mixocr 训练能直接读的格式：lines/web/*.png + lines.jsonl（字段与 run/build_reallines.py 相同）。"""
@@ -412,7 +454,8 @@ def admin_export(request: Request, status: str = "approved"):
             kind = "mixed" if any(0x17000 <= ord(c) <= 0x18DFF for c in text) else "han"
             out.append({"id": f"web_{r['id']:07d}", "source": "web", "kind": kind, "path": name, "text": text,
                         "model": r["model_text"], "action": r["action"], "status": r["status"],
-                        "contributor": r["contributor"], "created": r["created"], "model_version": r["model"]})
+                        "contributor": r["contributor"], "created": r["created"], "model_version": r["model"],
+                        "vertical": _was_vertical(r)})
         z.writestr("lines.jsonl", "".join(json.dumps(o, ensure_ascii=False) + "\n" for o in out))
         z.writestr("README.txt", "lines/web/*.png 是行图，lines.jsonl 每行一条标签。\n"
                    "解压到 mixocr/data/real/ 下（lines.jsonl 可与 build_reallines.py 的输出合并），"
@@ -425,12 +468,12 @@ def admin_export(request: Request, status: str = "approved"):
 # ------------------------------------------------------------------ 网页
 @app.get("/")
 def index():
-    return FileResponse(C.STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+    return Response(PAGES["index.html"], media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/admin")
 def admin_page():
-    return FileResponse(C.STATIC_DIR / "admin.html", headers={"Cache-Control": "no-cache"})
+    return Response(PAGES["admin.html"], media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=C.STATIC_DIR), name="static")

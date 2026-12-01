@@ -44,7 +44,7 @@ def load():
 
 
 if __name__ == "__main__":
-    ck = torch.load(C.CODEX_V8, map_location="cpu", weights_only=False)
+    ck = torch.load(C.GTL8, map_location="cpu", weights_only=False)
     cs = build(ck["charset"][1:])
     PATH.write_text(json.dumps(cs, ensure_ascii=False), encoding="utf-8")
-    print(f"v8 {len(ck['charset']) - 1} → {len(cs) - 1} 字（另加空白）；汉字 {sum(map(is_han, cs[1:]))}")
+    print(f"GTL-8 {len(ck['charset']) - 1} → {len(cs) - 1} 字（另加空白）；汉字 {sum(map(is_han, cs[1:]))}")

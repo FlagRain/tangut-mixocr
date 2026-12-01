@@ -3,64 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>西夏文混排 OCR</title>
+<title>西夏文 OCR</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2318181c'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='white' font-family='serif'%3E夏%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
+<meta name="lookup" content="/static/lookup.json">
+<script src="/static/i18n.js"></script>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><b>西夏文 OCR</b><small>夏汉混排识别</small></a>
+  <a class="brand" href="/" aria-label="西夏文 OCR" data-i18n-aria-label="meta.title"><span class="brand-name" data-i18n="brand.name">西夏文</span><span class="brand-ocr" aria-hidden="true">OCR</span></a>
   <span class="spacer"></span>
-  <span class="pill" id="mine" hidden>你已校对 <b>0</b> 行</span>
-  <a class="gh" href="https://github.com/FlagRain/tangut-mixocr" target="_blank" rel="noopener" title="模型代码（GitHub）">
+  <button class="ghost" id="aboutBtn" data-i18n="about.btn">关于</button>
+  <a class="gh" href="https://github.com/FlagRain/tangut-mixocr" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
     <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-    <span class="hide-sm">GitHub</span>
   </a>
-  <button class="ghost" id="aboutBtn">说明</button>
+  <div class="lang" id="lang">
+    <button class="ghost lang-btn" id="langBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"
+            title="Language" aria-label="Language" data-i18n-title="lang.title" data-i18n-aria-label="lang.title">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><ellipse cx="8" cy="8" rx="2.7" ry="6.4"/><path d="M1.6 8h12.8M2.6 4.7h10.8M2.6 11.3h10.8"/></svg>
+    </button>
+    <div class="menu" id="langMenu" role="menu" aria-label="Language" hidden></div>
+  </div>
 </header>
 
 <main>
-  <!-- 首页 -->
   <section class="home" id="home">
-    <p class="eyebrow">Tangut OCR</p>
-    <h1>识别扫描页上的西夏文和汉字</h1>
-    <p class="lead">上传照片或 PDF，逐行识别字符。
-      看到识别错误的地方可以修改，您的修改会用来训练下一版模型。</p>
-
     <label class="drop" id="drop">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-      <span class="big" id="dropTitle">把图片或 PDF 拖到这里，或点击选择</span>
-      <span class="small" id="dropSub">PNG / JPG / WebP / TIFF / PDF / 电脑直接粘贴截图（Ctrl+V）</span>
+      <span class="big" id="dropTitle" data-i18n="drop.title">上传图片或 PDF</span>
       <span class="bar" id="upBar" hidden><i></i></span>
       <input type="file" id="file" accept="image/*,.pdf,application/pdf" hidden>
     </label>
-    <div class="home-actions">手边没有扫描件？<button class="link" id="sampleBtn">用示例页试试</button></div>
-
-    <ul class="tips">
-      <li><b>横排文字</b>按行识别，夏汉混排、注释、拟音都可以。竖排暂不支持。</li>
-      <li><b>清晰、端正</b>的扫描效果最好；手机拍照请尽量拍平、避免阴影。</li>
-      <li><b>整本 PDF 也可以</b>，翻到哪页识别哪页。上传的文件几天后自动删除。</li>
-    </ul>
-
-    <div class="community" id="community" hidden>
-      <span class="num" id="commLines">0</span>
-      <span>行校对已经由 <b id="commPeople">0</b> 位使用者提交。</span>
-    </div>
+    <button class="link" id="sampleBtn" data-i18n="home.sample">示例</button>
   </section>
 
-  <!-- 识别结果 -->
   <section class="work" id="work" hidden>
     <div class="toolbar">
-      <button class="ghost" id="newBtn">← 换一个文件</button>
+      <button class="ghost icon-btn" id="newBtn" title="换文件" aria-label="换文件" data-i18n-title="work.new" data-i18n-aria-label="work.new">←</button>
       <span class="docname" id="docName"></span>
       <span class="pager" id="pager" hidden>
-        <button class="ghost icon-btn" id="prevPage" title="上一页">‹</button>
-        第 <input type="number" id="pageInput" min="1"> / <span id="pageCount"></span> 页
-        <button class="ghost icon-btn" id="nextPage" title="下一页">›</button>
+        <button class="ghost icon-btn" id="prevPage" title="上一页" data-i18n-title="page.prev">‹</button>
+        <input type="number" id="pageInput" min="1"> / <span id="pageCount"></span>
+        <button class="ghost icon-btn" id="nextPage" title="下一页" data-i18n-title="page.next">›</button>
       </span>
       <span class="spacer"></span>
-      <button class="ghost" id="copyBtn">复制全文</button>
-      <button class="ghost" id="txtBtn">下载 TXT</button>
+      <span class="count" id="lineCount"></span>
+      <button class="ghost toggle" id="hoverBtn" aria-pressed="true" title="悬停显示拟音和释义" data-i18n-title="hover.title"><i class="sw" aria-hidden="true"></i><span data-i18n="hover.label">释义</span></button>
+      <button class="ghost" id="copyBtn" data-i18n="copy.all">复制</button>
+      <button class="ghost" id="txtBtn" data-i18n="download.txt">TXT</button>
     </div>
     <div class="panes">
       <div class="viewer" id="viewer">
@@ -69,85 +59,87 @@
           <svg id="overlay" preserveAspectRatio="none"></svg>
         </div>
         <div class="zoom">
-          <button data-z="out" title="缩小">−</button>
-          <button data-z="fit" title="适应宽度">适应</button>
-          <button data-z="in" title="放大">＋</button>
+          <button data-z="out" title="缩小" data-i18n-title="zoom.out">−</button>
+          <button data-z="fit" title="适应宽度" data-i18n-title="zoom.fitTitle">⤢</button>
+          <button data-z="in" title="放大" data-i18n-title="zoom.in">＋</button>
         </div>
-        <div class="busy" id="busy" hidden><div class="spinner"></div><div id="busyText">识别中…</div></div>
+        <div class="busy" id="busy" hidden><div class="spinner"></div><div class="busy-text" id="busyText" data-i18n="busy">识别中…</div></div>
       </div>
       <div class="side">
-        <div class="side-head">
-          <b>识别结果</b><span id="lineCount"></span>
-          <span class="legend">点一行开始校对 · <i class="dot"></i> 没把握的字</span>
-        </div>
         <ol class="lines" id="lines"></ol>
       </div>
     </div>
   </section>
 </main>
 
-<!-- 校对面板 -->
 <section class="editor" id="editor" hidden>
   <div class="ed-head">
-    <h3 id="edTitle">第 1 行</h3>
+    <h3 id="edTitle"></h3>
     <span class="badge" id="edBadge" hidden></span>
     <span class="spacer"></span>
-    <span class="hint hide-sm"><kbd>Enter</kbd> 提交 · <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> 换行 · <kbd>Esc</kbd> 关闭</span>
-    <button class="ghost icon-btn" id="edPrev" title="上一行">↑</button>
-    <button class="ghost icon-btn" id="edNext" title="下一行">↓</button>
-    <button class="ghost icon-btn" id="edClose" title="关闭">✕</button>
+    <button class="ghost icon-btn" id="edPrev" title="上一行" data-i18n-title="ed.prev">↑</button>
+    <button class="ghost icon-btn" id="edNext" title="下一行" data-i18n-title="ed.next">↓</button>
+    <button class="ghost icon-btn" id="edClose" title="关闭" data-i18n-title="ed.close">✕</button>
   </div>
-  <div class="crop" id="crop"><canvas id="cropCanvas"></canvas></div>
-  <div class="field-label">逐字看：<span>点一个字可以换成候选字或删掉</span></div>
-  <div class="chips" id="chips"></div>
-  <div class="field-label"><span>这一行正确的文字</span></div>
-  <input class="line-input" id="lineInput" autocomplete="off" spellcheck="false">
-  <details class="lookup" id="lookup">
-    <summary>不会输入西夏字？按拟音或字义查</summary>
-    <div class="body">
-      <input id="lookupInput" placeholder="输入拟音（如 ljụ、lji）、汉义（如 身）、英文（body）或 U+17000">
-      <div class="lookup-grid" id="lookupResults"></div>
+  <div class="ed-body">
+    <div class="ed-main">
+      <div class="crop" id="crop"><canvas id="cropCanvas"></canvas></div>
+      <div class="chips" id="chips"></div>
+      <input class="line-input" id="lineInput" autocomplete="off" spellcheck="false">
+      <details class="lookup" id="lookup">
+        <summary data-i18n="lookup.summary">查字</summary>
+        <div class="body">
+          <input id="lookupInput" placeholder="拟音、汉义、English 或 U+17000" data-i18n-placeholder="lookup.placeholder">
+          <div class="lookup-grid" id="lookupResults"></div>
+        </div>
+      </details>
+      <div class="actions">
+        <button class="ghost danger" id="badBtn" data-i18n="bad.btn">框错了</button>
+        <span class="spacer"></span>
+        <button class="secondary" id="confirmBtn" data-i18n="confirm.btn">✓ 正确</button>
+        <button class="primary" id="submitBtn" data-i18n="submit.btn">提交</button>
+      </div>
     </div>
-  </details>
-  <div class="actions">
-    <button class="ghost danger" id="badBtn" title="检测框没框对，比如框住了半行、两行或图案">这里不是一行文字</button>
-    <span class="spacer"></span>
-    <button class="secondary" id="confirmBtn">✓ 识别没有错</button>
-    <button class="primary" id="submitBtn">提交修改</button>
+    <aside class="gloss" id="gloss" data-nohover>
+      <div class="gloss-in">
+        <div class="gloss-head">
+          <b data-i18n="gloss.title">释义</b><span id="glossCount"></span>
+          <span class="spacer"></span>
+          <button class="ghost" id="glossCopy" data-i18n="gloss.copy">复制</button>
+        </div>
+        <ol class="gloss-list" id="glossList"></ol>
+      </div>
+    </aside>
   </div>
 </section>
 
 <div class="popover" id="pop" hidden></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
 
 <dialog id="consentDlg">
   <form method="dialog" class="dlg">
-    <h2>提交之前</h2>
-    <p>你提交的内容——这一行的图片、模型原来的识别结果、你确认或改正后的文字——会保存在服务器上，经人工审核后用于训练下一版西夏文 OCR 模型。</p>
-    <p>上传的整页文件在服务器上保留 <span id="retention">72</span> 小时后自动删除，只留下你提交过的那几行。</p>
-    <label class="check"><input type="checkbox" id="consentChk"><span>我同意以上用途；我上传的材料可以这样使用（例如研究用途的少量书页）。</span></label>
-    <div class="field-label">署名（可选，用于致谢，可以留空）</div>
-    <input id="nameInput" maxlength="40" style="width:100%">
+    <p id="retention" data-i18n="consent.p" data-i18n-args='{"h":72}'>提交的行图和文字经审核后用于训练模型；上传的文件 72 小时后删除。</p>
+    <input id="nameInput" maxlength="40" placeholder="署名（可选）" data-i18n-placeholder="consent.name">
     <div class="row">
-      <button class="ghost" value="cancel">取消</button>
-      <button class="primary" value="ok" id="consentOk" disabled>同意并提交</button>
+      <button class="ghost" value="cancel" data-i18n="consent.cancel">取消</button>
+      <button class="primary" value="ok" id="consentOk" data-i18n="consent.ok">同意并提交</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="aboutDlg">
-  <form method="dialog" class="dlg">
-    <h2>关于这个工具</h2>
-    <p>一个夏汉混排的整行识别模型：西夏文（Unicode 全部 5,878 个规范字）、约 8,400 个汉字、标点、拟音字母放在同一个字表里一次读出，不需要先分字种。</p>
-    <div class="metrics" id="metrics"></div>
-    <p>以上是在测试书页上的成绩。</p>
-    <ul>
-      <li>只识别横排行；竖排文字会被标出来，暂不识别。</li>
-      <li>没有语言模型校正：一个字读错不会被上下文纠正，所以看到错字请顺手改掉。</li>
-      <li>你的校对先进入待审核队列，审核通过后才会用于训练。</li>
-    </ul>
-    <p>模型和训练代码在 GitHub：<a href="https://github.com/FlagRain/tangut-mixocr" target="_blank" rel="noopener">FlagRain/tangut-mixocr</a></p>
-    <p style="font-size:12px">行检测：PaddleOCR PP-OCRv6（Apache-2.0）。西夏字体：Noto Serif Tangut（SIL OFL 1.1）。</p>
-    <div class="row"><button class="primary" value="ok" autofocus>知道了</button></div>
+  <form method="dialog" class="dlg about">
+    <h2 data-i18n="about.title">关于</h2>
+    <p data-i18n="about.p1">这是一个西夏文 OCR 工具。支持上传扫描页、照片或 PDF 识别西夏字、汉字、标点及拟音，支持横排与竖排文本。</p>
+    <p data-i18n="about.p2">识别结果中，若发现错字可直接修改。提交的纠错经人工审核后，会用于训练下一版模型。</p>
+    <p class="small" data-i18n-html="about.p3">代码和模型：<a href="https://github.com/FlagRain/tangut-mixocr" target="_blank" rel="noopener">FlagRain/tangut-mixocr</a>。行检测用 PaddleOCR PP-OCRv6（Apache-2.0），西夏字体用 Noto Serif Tangut（SIL OFL 1.1）。</p>
+    <h3 data-i18n="about.log">更新记录</h3>
+    <ol class="changelog">
+      <li><div class="ver"><b>v3</b><time>2026-11-30</time></div><ul data-i18n-html="log.v3"></ul></li>
+      <li><div class="ver"><b>v2</b><time>2026-10-25</time></div><ul data-i18n-html="log.v2"></ul></li>
+      <li><div class="ver"><b>v1</b><time>2026-10-24</time></div><ul data-i18n-html="log.v1"></ul></li>
+    </ol>
+    <div class="row"><button class="ghost" value="ok" data-i18n="about.close">关闭</button></div>
   </form>
 </dialog>
 

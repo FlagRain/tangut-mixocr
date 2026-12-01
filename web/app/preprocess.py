@@ -17,7 +17,9 @@ def ink_map(gray):
     border = np.concatenate([g[0], g[-1], g[:, 0], g[:, -1]])
     if np.median(border) < 128:                     # 黑底白字，先反相
         g = 255.0 - g
-    bg, ink = np.percentile(g, 75), np.percentile(g, 1)
+        border = 255.0 - border
+    # 底色取 75% 分位；墨占大半的图（裁得很紧的大字、深色图版）分位数会落在墨上，这时用四边的中位数（v3 起）
+    bg, ink = max(np.percentile(g, 75), np.median(border)), np.percentile(g, 1)
     x = (bg - g) / max(8.0, bg - ink)
     return np.clip((x - 0.15) / 0.85, 0, 1)          # 纸面噪声和底色不算墨迹
 
@@ -54,6 +56,18 @@ def to_input(x, text_h=TEXT_H, height=INPUT_HEIGHT):
     return out, w
 
 
+def to_input_v(x, text_h=TEXT_H, width=INPUT_HEIGHT):
+    """竖排列：x 是 0–1 墨迹图（字是正的）。按主体墨迹带把列宽缩放到 text_h，水平居中于 96 宽，
+    高度补到 8 的倍数。返回 (H×96 数组, 真实高度)。就是把横排的做法用在转置后的图上，字不旋转。"""
+    y, h = to_input(np.ascontiguousarray(x.T), text_h, width)
+    return np.ascontiguousarray(y.T), h
+
+
+def is_vertical(shape, ratio=1.5):
+    """行框高宽比大于 ratio 当竖排列读。单字（近于方形）仍按横排读。"""
+    return shape[0] > ratio * shape[1]
+
+
 def batch(images):
     """一组 96×W 的数组 → 右补零的张量和真实宽度。"""
     import torch
@@ -62,3 +76,13 @@ def batch(images):
     for i, im in enumerate(images):
         t[i, 0, :, : im.shape[1]] = torch.from_numpy(im)
     return t, [im.shape[1] for im in images]
+
+
+def batch_v(images):
+    """一组 H×96 的竖排列 → 下补零的张量和真实高度。"""
+    import torch
+    H = max(im.shape[0] for im in images)
+    t = torch.zeros(len(images), 1, H, INPUT_HEIGHT)
+    for i, im in enumerate(images):
+        t[i, 0, : im.shape[0]] = torch.from_numpy(im)
+    return t, [im.shape[0] for im in images]

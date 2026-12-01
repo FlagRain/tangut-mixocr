@@ -63,8 +63,11 @@ function card(it, k) {
   const [m, t] = it.action === "bad" ? [esc(it.model_text), ""] : diff(it.model_text, final);
   const when = new Date(it.updated * 1000).toLocaleString("zh-CN", { hour12: false });
   const label = { correct: "改正", confirm: "确认无误", bad: "框有问题" }[it.action];
+  // 竖排列（v3 起的模型、框高大于宽 1.5 倍，与 app/engine.py 相同）：行图竖着放在左边，不压成一条细线
+  const [x0, y0, x1, y1] = it.box || [0, 0, 0, 0];
+  const vert = /^mixocr-v(\d+)/.test(it.model || "") && +RegExp.$1 >= 3 && y1 - y0 > 1.5 * (x1 - x0);
   return `<div class="card st-${it.status}" data-k="${k}">
-    ${it.image ? `<img src="${it.image}" alt="">` : ""}
+    ${it.image ? `<img src="${it.image}" alt=""${vert ? ' class="vcol"' : ""}>` : ""}
     <div class="row"><span class="k">模型</span><span class="v ${it.model_text ? "" : "empty"}">${m || "（空）"}</span></div>
     ${it.action === "bad" ? `<div class="row"><span class="k">提交</span><span class="v empty">用户认为这里不是一行文字（不会导出）</span></div>`
       : `<div class="row"><span class="k">${it.reviewed_text != null ? "审定" : "提交"}</span><span class="v">${t}</span></div>`}

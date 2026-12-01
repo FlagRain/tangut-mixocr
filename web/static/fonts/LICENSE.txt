@@ -1,5 +1,12 @@
+NotoSerifTangut.woff2
 Noto Serif Tangut Version 2.169
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tangut)
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
+brand-serif.woff2 (subset of Noto Serif SC, weight 500, only the characters of the site name)
+© 2017-2023 Adobe (http://www.adobe.com/).
+
+brand-mono.woff2 (subset of JetBrains Mono, weight 400, only the letters "OCR")
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+All three fonts are licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
 https://scripts.sil.org/OFL

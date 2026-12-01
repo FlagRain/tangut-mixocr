@@ -5,6 +5,10 @@ lecture   讲义 dev 67 行（电子排版，全文真值，含拉丁、拟音�
 jlyx_han  同一本书测试页（第 50–115 页）的纯汉文行
 synth     合成验证行 1,500 条，汉字用训练不用的华文中宋，西夏三套字体轮换，带扫描退化
 dict_head 词典扫描留出集里的 208 个西夏字头（1–8 册），单字裁图；真值由印刷的 K/L/S 编号对到拟音表，
+fahua     v2 起：孙伯君《西夏文〈妙法莲华心经〉考释》（2011）的 33 行（Word 导出的 PDF，旧式西夏字库），全文计分
+suijin    v2 起：聂鸿音、史金波《西夏文本〈碎金〉研究》（1995）里作者手写的 50 句西夏原文，只比西夏字
+          （这两集的行图与真值用 MIXOCR_PAPER_LINES 指定：<名>/lines.jsonl + <名>/crops/；只评测，不进训练）
+v3 的竖排、版刻、手写各集见 run/build_evalsets_v3.py、run/build_leilin.py、run/build_dxj.py。
 
   python run/build_evalsets.py                 # 全部
   python run/build_evalsets.py --only dict_head
@@ -66,7 +70,7 @@ def lecture():
 
 def jlyx_han():
     C.require(C.BOOK_OCR, "扫描书逐页 OCR 结果（MIXOCR_BOOK_OCR）")
-    m, cs8 = load(C.CODEX_V8)
+    m, cs8 = load(C.GTL8)
     m = m.cuda().eval()
     cand = []
     for pno in range(C.JLYX_TEST_PAGES[0], C.JLYX_TEST_PAGES[1] + 1):
@@ -131,7 +135,20 @@ def dict_head():
     return items
 
 
-BUILDERS = {"jlyx_tg": jlyx_tg, "lecture": lecture, "jlyx_han": jlyx_han, "synth": synth, "dict_head": dict_head}
+def paper(name):
+    """论文做成的评测行：lines.jsonl 每行 {"crop": 行图文件名, "gt": 真值}。"""
+    d = C.require(C.PAPER_LINES, "论文评测行目录 MIXOCR_PAPER_LINES") / name
+    items = []
+    for l in open(d / "lines.jsonl", encoding="utf-8"):
+        r = json.loads(l)
+        x, w = prep(cv2.imdecode(np.fromfile(str(d / "crops" / r["crop"]), np.uint8), cv2.IMREAD_GRAYSCALE))
+        items.append((x, w, r["gt"], None))
+    print(name, len(items))
+    return items
+
+
+BUILDERS = {"jlyx_tg": jlyx_tg, "lecture": lecture, "jlyx_han": jlyx_han, "synth": synth, "dict_head": dict_head,
+            "fahua": lambda: paper("fahua"), "suijin": lambda: paper("suijin")}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

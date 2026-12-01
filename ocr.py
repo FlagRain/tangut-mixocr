@@ -4,8 +4,10 @@
   python ocr.py --page 整页.png --out 结果.json    # 整页：先找行框，再逐行识别
   python ocr.py --pdf 书.pdf --pages 120-121 --out 结果.jsonl
 
-依赖见 requirements.txt。权重在 weights/：识别模型 mixocr-v1.onnx 与字表 charset.json，
-行检测用 PaddleOCR 的 PP-OCRv6 small（weights/det/）。输出没有语言模型校正。
+依赖见 requirements.txt。权重在 weights/：识别模型 mixocr-v3.onnx（横排）、mixocr-v3-v.onnx（竖排）与字表
+charset.json，行检测用 PaddleOCR 的 PP-OCRv6 small（weights/det/）。输出没有语言模型校正。
+
+竖排：行图高大于宽 1.5 倍就按竖排列读；整页时竖长的框占多数就当竖排页，列按自右向左的顺序读。
 """
 import argparse
 import json
@@ -48,8 +50,8 @@ def imread(p):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="夏汉混排 OCR（mixocr-v1）")
-    ap.add_argument("images", nargs="*", help="行图（一张图一行）")
+    ap = argparse.ArgumentParser(description="夏汉混排 OCR（mixocr-v3，横排与竖排）")
+    ap.add_argument("images", nargs="*", help="行图（一张图一行或一列）")
     ap.add_argument("--page", nargs="*", default=[], help="整页图片")
     ap.add_argument("--pdf")
     ap.add_argument("--pages", default="", help="PDF 页码范围，如 3-5；默认全部")
@@ -59,8 +61,8 @@ def main():
     if not (args.images or args.page or args.pdf):
         ap.print_help()
         return
-    eng = Engine(det=W / "det" / "PP-OCRv6_det_small.onnx", rec=W / "mixocr-v1.onnx", charset=W / "charset.json",
-                 threads=args.threads)
+    eng = Engine(det=W / "det" / "PP-OCRv6_det_small.onnx", rec=W / "mixocr-v3.onnx", rec_v=W / "mixocr-v3-v.onnx",
+                 charset=W / "charset.json", threads=args.threads)
     results = []
     for p in args.images:
         text, chars = eng.read_line(imread(p))
